@@ -1,0 +1,61 @@
+record_date,item_code,meal_session,prepared_qty,sold_qty,leftover_qty,adjustment_qty,adjustment_reason,is_stock_out,stock_out_time,is_synthetic,notes
+2026-11-01,FOOD001,breakfast,90,78,10,2,Staff breakfast tasting,false,,true,Synthetic Sunday baseline
+2026-11-01,FOOD002,breakfast,70,62,8,0,,false,,true,Synthetic Sunday baseline
+2026-11-01,FOOD003,breakfast,55,46,9,0,,false,,true,Synthetic Sunday baseline
+2026-11-01,FOOD004,lunch,110,94,14,2,Kitchen staff lunch,false,,true,Synthetic Sunday baseline
+2026-11-01,FOOD005,lunch,75,66,9,0,,false,,true,Synthetic Sunday baseline
+2026-11-01,FOOD006,lunch,65,55,10,0,,false,,true,Synthetic Sunday baseline
+2026-11-01,FOOD007,snacks,95,84,11,0,,false,,true,Synthetic Sunday baseline
+2026-11-01,FOOD008,snacks,50,41,9,0,,false,,true,Synthetic Sunday baseline
+2026-11-01,FOOD009,breakfast,100,88,12,0,,false,,true,Synthetic Sunday morning tea
+2026-11-01,FOOD009,snacks,110,96,12,2,Tea kettle spillage,false,,true,Synthetic Sunday evening tea
+2026-11-01,FOOD010,breakfast,70,61,9,0,,false,,true,Synthetic Sunday morning coffee
+2026-11-01,FOOD010,snacks,75,65,10,0,,false,,true,Synthetic Sunday evening coffee
+2026-11-02,FOOD001,breakfast,135,126,9,0,,false,,true,Technical Workshop cloudy Monday
+2026-11-02,FOOD002,breakfast,115,108,7,0,,false,,true,Technical Workshop cloudy Monday
+2026-11-02,FOOD003,breakfast,85,76,7,2,Quality check portion,false,,true,Technical Workshop cloudy Monday
+2026-11-02,FOOD004,lunch,165,156,9,0,,false,,true,Technical Workshop cloudy Monday
+2026-11-02,FOOD005,lunch,105,94,11,0,,false,,true,Technical Workshop cloudy Monday
+2026-11-02,FOOD006,lunch,95,86,9,0,,false,,true,Technical Workshop cloudy Monday
+2026-11-02,FOOD007,snacks,145,142,0,3,Broken pastry tray spoilage,true,16:50:00,true,Workshop evening snack surge
+2026-11-02,FOOD008,snacks,80,74,6,0,,false,,true,Technical Workshop cloudy Monday
+2026-11-02,FOOD009,breakfast,150,141,9,0,,false,,true,Technical Workshop morning tea
+2026-11-02,FOOD009,snacks,165,165,0,0,,true,17:10:00,true,Workshop evening tea stock-out
+2026-11-02,FOOD010,breakfast,105,97,8,0,,false,,true,Technical Workshop morning coffee
+2026-11-02,FOOD010,snacks,115,109,6,0,,false,,true,Technical Workshop evening coffee
+2026-11-03,FOOD001,breakfast,150,142,8,0,,false,,true,Symposium light rain morning
+2026-11-03,FOOD002,breakfast,130,127,0,3,Griddle burn spoilage,true,09:35:00,true,Symposium hot dosa surge
+2026-11-03,FOOD003,breakfast,95,86,9,0,,false,,true,Symposium light rain morning
+2026-11-03,FOOD004,lunch,190,181,9,0,,false,,true,Symposium lunch rush
+2026-11-03,FOOD005,lunch,100,82,18,0,,false,,true,Lower curd rice demand in rain
+2026-11-03,FOOD006,lunch,110,101,9,0,,false,,true,Symposium lunch demand
+2026-11-03,FOOD007,snacks,175,175,0,0,,true,16:25:00,true,Rain + Symposium samosa stock-out
+2026-11-03,FOOD008,snacks,95,88,7,0,,false,,true,Symposium evening sandwich
+2026-11-03,FOOD009,breakfast,180,178,0,2,Staff tea cups,true,09:45:00,true,Light rain morning tea stock-out
+2026-11-03,FOOD009,snacks,195,195,0,0,,true,16:35:00,true,Rain + Symposium evening tea stock-out
+2026-11-03,FOOD010,breakfast,125,119,6,0,,false,,true,Light rain morning coffee
+2026-11-03,FOOD010,snacks,140,138,0,2,Coffee machine calibration waste,true,16:55:00,true,Rain + Symposium coffee stock-out
+2026-11-04,FOOD001,breakfast,170,170,0,0,,true,09:20:00,true,Sports Day morning rush stock-out
+2026-11-04,FOOD002,breakfast,145,142,0,3,Staff breakfast portions,true,09:15:00,true,Sports Day dosa stock-out
+2026-11-04,FOOD003,breakfast,110,103,7,0,,false,,true,Sports Day heavy rain morning
+2026-11-04,FOOD004,lunch,220,216,0,4,Volunteer lunch packets,true,13:25:00,true,Sports Day lunch stock-out
+2026-11-04,FOOD005,lunch,95,74,21,0,,false,,true,Heavy rain cold item lower demand
+2026-11-04,FOOD006,lunch,130,122,8,0,,false,,true,Sports Day lunch demand
+2026-11-04,FOOD007,snacks,210,208,0,2,Dropped tray adjustment,true,16:10:00,true,Sports Day samosa early stock-out
+2026-11-04,FOOD008,snacks,115,115,0,0,,true,16:40:00,true,Sports Day sandwich stock-out
+2026-11-04,FOOD009,breakfast,210,210,0,0,,true,09:30:00,true,Heavy rain + Sports Day tea stock-out
+2026-11-04,FOOD009,snacks,230,227,0,3,Counter spillage,true,16:15:00,true,Heavy rain + Sports Day evening tea stock-out
+2026-11-04,FOOD010,breakfast,150,150,0,0,,true,09:40:00,true,Heavy rain + Sports Day coffee stock-out
+2026-11-04,FOOD010,snacks,165,165,0,0,,true,16:30:00,true,Sports Day evening coffee stock-out
+2026-11-05,FOOD001,breakfast,120,109,11,0,,false,,true,Regular sunny Thursday
+2026-11-05,FOOD002,breakfast,100,91,9,0,,false,,true,Regular sunny Thursday
+2026-11-05,FOOD003,breakfast,75,65,10,0,,false,,true,Regular sunny Thursday
+2026-11-05,FOOD004,lunch,150,136,12,2,Kitchen staff lunch,false,,true,Regular sunny Thursday
+2026-11-05,FOOD005,lunch,125,118,7,0,,false,,true,Hot sunny day curd rice boost
+2026-11-05,FOOD006,lunch,90,81,9,0,,false,,true,Regular sunny Thursday
+2026-11-05,FOOD007,snacks,130,118,12,0,,false,,true,Regular sunny Thursday
+2026-11-05,FOOD008,snacks,70,61,9,0,,false,,true,Regular sunny Thursday
+2026-11-05,FOOD009,breakfast,135,123,12,0,,false,,true,Regular sunny morning tea
+2026-11-05,FOOD009,snacks,140,127,13,0,,false,,true,Regular sunny evening tea
+2026-11-05,FOOD010,breakfast,95,86,9,0,,false,,true,Regular sunny morning coffee
+2026-11-05,FOOD010,snacks,100,90,8,2,Milk foam calibration waste,false,,true,Regular sunny evening coffee
