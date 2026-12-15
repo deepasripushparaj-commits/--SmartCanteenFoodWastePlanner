@@ -39,6 +39,7 @@ export default function FoodItemsPage({ foodItems, onDataUpdated }) {
   const [editingItem, setEditingItem] = useState(null);
   const [form, setForm] = useState(INITIAL_FORM);
   const [photoFile, setPhotoFile] = useState(null);
+  const [brokenImageKeys, setBrokenImageKeys] = useState({});
 
   const dialogRef = useRef(null);
   const pressedOutsideRef = useRef(false);
@@ -259,20 +260,30 @@ export default function FoodItemsPage({ foodItems, onDataUpdated }) {
         <div className="food-cards-grid">
           {filteredItems.map((item) => {
             const imgSrc = resolveImageUrl(item.image_url);
+            const imgKey = `${item.id}:${imgSrc}`;
+            const imgUnavailable = !imgSrc || Boolean(brokenImageKeys[imgKey]);
             return (
               <article
                 key={item.id}
                 className="flex flex-col overflow-hidden rounded-xl border border-orange-200/80 bg-white shadow-sm transition hover:shadow-md"
               >
                 <div className="relative h-44 w-full bg-cream-100">
-                  {imgSrc ? (
+                  {!imgUnavailable ? (
                     <img
                       src={imgSrc}
                       alt={item.name}
+                      onError={() =>
+                        setBrokenImageKeys((prev) =>
+                          prev[imgKey] ? prev : { ...prev, [imgKey]: true }
+                        )
+                      }
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-stone-400">
+                    <div
+                      aria-label={`${item.name} image fallback`}
+                      className="flex h-full w-full items-center justify-center text-stone-400"
+                    >
                       <UtensilsCrossed className="h-10 w-10" aria-hidden="true" />
                     </div>
                   )}
@@ -387,13 +398,22 @@ export default function FoodItemsPage({ foodItems, onDataUpdated }) {
       >
         <div className="flex items-center justify-between border-b border-orange-200 bg-white px-5 py-4">
           <div className="flex items-center gap-3">
-            {editingItem?.image_url ? (
-              <img
-                src={resolveImageUrl(editingItem.image_url)}
-                alt={editingItem.name}
-                className="h-10 w-10 rounded-lg border border-orange-200 object-cover"
-              />
-            ) : null}
+            {(() => {
+              const modalImgSrc = resolveImageUrl(editingItem?.image_url);
+              const modalImgKey = editingItem ? `${editingItem.id}:${modalImgSrc}` : "";
+              return modalImgSrc && !brokenImageKeys[modalImgKey] ? (
+                <img
+                  src={modalImgSrc}
+                  alt={editingItem.name}
+                  onError={() =>
+                    setBrokenImageKeys((prev) =>
+                      prev[modalImgKey] ? prev : { ...prev, [modalImgKey]: true }
+                    )
+                  }
+                  className="h-10 w-10 rounded-lg border border-orange-200 object-cover"
+                />
+              ) : null;
+            })()}
             <div>
               <h1 id="food-dialog-title" className="text-base font-bold text-stone-900">
                 {editingItem

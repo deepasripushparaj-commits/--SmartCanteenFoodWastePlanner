@@ -1,13 +1,36 @@
-import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
-from werkzeug.utils import secure_filename
 
 from ..config import Config
 from ..db import db_cursor
 
 ALLOWED_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
+MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB per uploaded food image
 VALID_CATEGORIES = ("Breakfast", "Lunch", "Snacks", "Beverages")
+
+FOOD_ITEM_SELECT_COLS = """
+    id, item_code, name, category, unit,
+    CAST(prep_cost_per_unit AS DOUBLE) AS prep_cost_per_unit,
+    CAST(selling_price_per_unit AS DOUBLE) AS selling_price_per_unit,
+    shelf_life_hours, is_perishable, is_active,
+    available_qty, reorder_threshold, image_url,
+    (image_data IS NOT NULL AND OCTET_LENGTH(image_data) > 0) AS has_image_data,
+    image_mime,
+    UNIX_TIMESTAMP(image_updated_at) AS image_version
+"""
+
+
+def _detect_image_mime(raw_bytes: bytes, ext: str) -> Optional[str]:
+    """Validate basic image file signature and return its MIME type."""
+    if not raw_bytes or len(raw_bytes) > MAX_IMAGE_BYTES:
+        return None
+    if raw_bytes.startswith(b"\xff\xd8\xff") and ext in (".jpg", ".jpeg"):
+        return "image/jpeg"
+    if raw_bytes.startswith(b"\x89PNG\r\n\x1a\n") and ext == ".png":
+        return "image/png"
+    if raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WEBP" and ext == ".webp":
+        return "image/webp"
+    return None
 
 
 def compute_stock_status(available_qty: int, reorder_threshold: int) -> str:
@@ -20,10 +43,21 @@ def compute_stock_status(available_qty: int, reorder_threshold: int) -> str:
 
 
 def _serialize_food_row(row: Dict[str, Any]) -> Dict[str, Any]:
+    item_id = int(row["id"])
     avail = int(row.get("available_qty") or 0)
     thresh = int(row.get("reorder_threshold") or 20)
+    has_blob = bool(row.get("has_image_data"))
+    raw_url = str(row.get("image_url") or "").strip()
+    image_ver = row.get("image_version")
+    blob_prefix = f"/api/food-items/{item_id}/image"
+
+    if has_blob and (not raw_url or raw_url.startswith(blob_prefix)):
+        effective_url = f"{blob_prefix}?v={int(image_ver)}" if image_ver else blob_prefix
+    else:
+        effective_url = raw_url
+
     return {
-        "id": int(row["id"]),
+        "id": item_id,
         "item_code": row["item_code"],
         "name": row["name"],
         "category": row["category"],
@@ -36,7 +70,9 @@ def _serialize_food_row(row: Dict[str, Any]) -> Dict[str, Any]:
         "available_qty": avail,
         "reorder_threshold": thresh,
         "stock_status": compute_stock_status(avail, thresh),
-        "image_url": row.get("image_url") or "",
+        "image_url": effective_url,
+        "has_image_blob": has_blob,
+        "image_mime": row.get("image_mime") or "",
     }
 
 
@@ -59,11 +95,7 @@ def list_food_items_filtered(
         clauses.append("is_active = TRUE")
 
     sql = f"""
-        SELECT id, item_code, name, category, unit,
-               CAST(prep_cost_per_unit AS DOUBLE) AS prep_cost_per_unit,
-               CAST(selling_price_per_unit AS DOUBLE) AS selling_price_per_unit,
-               shelf_life_hours, is_perishable, is_active,
-               available_qty, reorder_threshold, image_url
+        SELECT {FOOD_ITEM_SELECT_COLS}
         FROM food_items
         WHERE {' AND '.join(clauses)}
         ORDER BY FIELD(category, 'Breakfast', 'Lunch', 'Snacks', 'Beverages'), id ASC
@@ -143,12 +175,8 @@ def create_food_item(payload: Dict[str, Any]) -> Tuple[Dict[str, Any], int]:
         )
         new_id = cursor.lastrowid
         cursor.execute(
-            """
-            SELECT id, item_code, name, category, unit,
-                   CAST(prep_cost_per_unit AS DOUBLE) AS prep_cost_per_unit,
-                   CAST(selling_price_per_unit AS DOUBLE) AS selling_price_per_unit,
-                   shelf_life_hours, is_perishable, is_active,
-                   available_qty, reorder_threshold, image_url
+            f"""
+            SELECT {FOOD_ITEM_SELECT_COLS}
             FROM food_items WHERE id = %s
             """,
             (new_id,),
@@ -209,11 +237,16 @@ def update_food_item(item_id: int, payload: Dict[str, Any]) -> Tuple[Dict[str, A
             if payload.get("is_active") is not None
             else existing["is_active"]
         )
-        image_url = (
+        raw_img_input = (
             (str(payload.get("image_url") or "").strip() or None)
             if "image_url" in payload
             else existing["image_url"]
         )
+        blob_prefix = f"/api/food-items/{item_id}/image"
+        if raw_img_input and raw_img_input.startswith(blob_prefix):
+            image_url = blob_prefix
+        else:
+            image_url = raw_img_input
 
         if not name or not category:
             return {"error": "Name and category cannot be empty."}, 400
@@ -259,12 +292,8 @@ def update_food_item(item_id: int, payload: Dict[str, Any]) -> Tuple[Dict[str, A
             ),
         )
         cursor.execute(
-            """
-            SELECT id, item_code, name, category, unit,
-                   CAST(prep_cost_per_unit AS DOUBLE) AS prep_cost_per_unit,
-                   CAST(selling_price_per_unit AS DOUBLE) AS selling_price_per_unit,
-                   shelf_life_hours, is_perishable, is_active,
-                   available_qty, reorder_threshold, image_url
+            f"""
+            SELECT {FOOD_ITEM_SELECT_COLS}
             FROM food_items WHERE id = %s
             """,
             (item_id,),
@@ -303,12 +332,8 @@ def update_food_stock(item_id: int, payload: Dict[str, Any]) -> Tuple[Dict[str, 
             (new_qty, new_thresh, item_id),
         )
         cursor.execute(
-            """
-            SELECT id, item_code, name, category, unit,
-                   CAST(prep_cost_per_unit AS DOUBLE) AS prep_cost_per_unit,
-                   CAST(selling_price_per_unit AS DOUBLE) AS selling_price_per_unit,
-                   shelf_life_hours, is_perishable, is_active,
-                   available_qty, reorder_threshold, image_url
+            f"""
+            SELECT {FOOD_ITEM_SELECT_COLS}
             FROM food_items WHERE id = %s
             """,
             (item_id,),
@@ -319,29 +344,73 @@ def update_food_stock(item_id: int, payload: Dict[str, Any]) -> Tuple[Dict[str, 
 
 
 def save_uploaded_food_photo(item_id: int, file_storage) -> Tuple[Dict[str, Any], int]:
-    """Validate and save an uploaded photo for a food item."""
+    """Validate and store an uploaded food photograph directly inside MySQL LONGBLOB."""
     if not file_storage or not file_storage.filename:
         return {"error": "No image file provided."}, 400
 
-    safe_name = secure_filename(file_storage.filename)
-    ext = Path(safe_name).suffix.lower()
+    ext = Path(file_storage.filename).suffix.lower()
     if ext not in ALLOWED_IMAGE_EXTENSIONS:
         return {"error": "Allowed image formats: PNG, JPG, JPEG, WEBP."}, 400
 
-    Config.UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
-    stored_name = f"food_{item_id}_{uuid.uuid4().hex[:10]}{ext}"
-    save_path = Config.UPLOADS_DIR / stored_name
-    file_storage.save(str(save_path))
-    image_url = f"/api/uploads/foods/{stored_name}"
+    raw_bytes = file_storage.read()
+    if not raw_bytes:
+        return {"error": "Uploaded image file is empty."}, 400
+    if len(raw_bytes) > MAX_IMAGE_BYTES:
+        return {"error": "Image file exceeds maximum allowed size of 5 MB."}, 400
+
+    mime_type = _detect_image_mime(raw_bytes, ext)
+    if not mime_type:
+        return {"error": "Invalid or corrupted image file contents."}, 400
+
+    image_url = f"/api/food-items/{item_id}/image"
 
     with db_cursor(commit=True) as cursor:
         cursor.execute("SELECT id FROM food_items WHERE id = %s", (item_id,))
         if not cursor.fetchone():
-            save_path.unlink(missing_ok=True)
             return {"error": f"Food item id={item_id} not found."}, 404
-        cursor.execute("UPDATE food_items SET image_url = %s WHERE id = %s", (image_url, item_id))
+        cursor.execute(
+            """
+            UPDATE food_items
+            SET image_data = %s,
+                image_mime = %s,
+                image_updated_at = CURRENT_TIMESTAMP,
+                image_url = %s
+            WHERE id = %s
+            """,
+            (raw_bytes, mime_type, image_url, item_id),
+        )
+        cursor.execute(
+            "SELECT UNIX_TIMESTAMP(image_updated_at) AS image_version FROM food_items WHERE id = %s",
+            (item_id,),
+        )
+        ver_row = cursor.fetchone() or {}
 
-    return {"status": "uploaded", "image_url": image_url}, 200
+    versioned_url = f"{image_url}?v={int(ver_row['image_version'])}" if ver_row.get("image_version") else image_url
+    return {
+        "status": "uploaded",
+        "image_url": versioned_url,
+        "has_image_blob": True,
+        "image_mime": mime_type,
+    }, 200
+
+
+def get_food_item_image(item_id: int) -> Optional[Tuple[bytes, str]]:
+    """Retrieve stored binary food photograph and MIME type from MySQL."""
+    with db_cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT image_data, image_mime
+            FROM food_items
+            WHERE id = %s
+            LIMIT 1
+            """,
+            (item_id,),
+        )
+        row = cursor.fetchone()
+
+    if not row or not row.get("image_data"):
+        return None
+    return bytes(row["image_data"]), str(row.get("image_mime") or "image/jpeg")
 
 
 def delete_food_item(item_id: int) -> Tuple[Dict[str, Any], int]:

@@ -1,9 +1,10 @@
-from flask import Blueprint, jsonify, request, send_from_directory
+from flask import Blueprint, Response, jsonify, request, send_from_directory
 from ..config import Config
 from ..services.auth_service import auth_required
 from ..services.food_service import (
     create_food_item,
     delete_food_item,
+    get_food_item_image,
     list_food_items_filtered,
     save_uploaded_food_photo,
     update_food_item,
@@ -85,6 +86,21 @@ def delete_food_item_endpoint(item_id: int):
         return jsonify(res), code
     except Exception as exc:
         return jsonify({"error": f"Failed to delete food item: {type(exc).__name__}: {exc}"}), 500
+
+
+@food_bp.get("/food-items/<int:item_id>/image")
+def get_food_item_image_endpoint(item_id: int):
+    """Serve stored food item photograph directly from MySQL."""
+    try:
+        result = get_food_item_image(item_id)
+        if not result:
+            return jsonify({"error": f"Photograph for food item id={item_id} not found."}), 404
+        image_bytes, mime_type = result
+        resp = Response(image_bytes, status=200, mimetype=mime_type)
+        resp.headers["Cache-Control"] = "public, max-age=3600"
+        return resp
+    except Exception as exc:
+        return jsonify({"error": f"Failed to load food image: {type(exc).__name__}"}), 500
 
 
 @food_bp.get("/uploads/foods/<path:filename>")
