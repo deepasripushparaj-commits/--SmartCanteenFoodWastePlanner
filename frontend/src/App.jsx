@@ -17,7 +17,6 @@ import {
   UtensilsCrossed,
   X,
 } from "lucide-react";
-import { StatusBadge, SyntheticNoticeBanner } from "./components/UiPrimitives.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import DashboardPage from "./pages/DashboardPage.jsx";
 import FoodItemsPage from "./pages/FoodItemsPage.jsx";
@@ -327,25 +326,9 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge
-              variant={health?.database?.status === "connected" ? "ok" : "warning"}
-              label={
-                health?.database?.status === "connected"
-                  ? `MySQL (${health?.database?.existing_tables_count}/${health?.database?.expected_tables_count ?? 9})`
-                  : "DB Check"
-              }
-            />
-            <StatusBadge
-              variant="success"
-              label={`${salesData?.summary?.total_records ?? 0} Sales Rows`}
-            />
-          </div>
         </header>
 
         <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-5 sm:px-6">
-          <SyntheticNoticeBanner />
-
           {globalError ? (
             <div
               role="alert"
