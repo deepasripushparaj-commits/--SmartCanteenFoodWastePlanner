@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { KeyRound, Lock, LogIn, ShieldCheck, Utensils } from "lucide-react";
+import { KeyRound, Lock, LogIn, ShieldCheck, UserPlus, Utensils } from "lucide-react";
 import {
   bootstrapManager,
   forgotPasswordApi,
   loginApi,
+  registerApi,
   resetPasswordApi,
 } from "../services/api.js";
 
@@ -12,10 +13,19 @@ export default function LoginPage({ needsSetup, onAuthSuccess }) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [resetCode, setResetCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [infoMsg, setInfoMsg] = useState("");
+
+  function switchMode(nextMode) {
+    setMode(nextMode);
+    setErrorMsg("");
+    setInfoMsg("");
+    setPassword("");
+    setConfirmPassword("");
+  }
 
   async function handleLogin(e) {
     e.preventDefault();
@@ -23,10 +33,60 @@ export default function LoginPage({ needsSetup, onAuthSuccess }) {
     setErrorMsg("");
     setInfoMsg("");
     try {
-      const res = await loginApi({ email, password });
+      const res = await loginApi({ email: email.trim(), password });
       onAuthSuccess(res.token, res.user);
     } catch (err) {
       setErrorMsg(err?.response?.data?.error || "Login failed. Check your email and password.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRegister(e) {
+    e.preventDefault();
+    setErrorMsg("");
+    setInfoMsg("");
+
+    const cleanName = fullName.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    if (cleanName.length < 2 || cleanName.length > 100) {
+      setErrorMsg("Full name must be between 2 and 100 characters.");
+      return;
+    }
+    if (!cleanEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
+      setErrorMsg("Please enter a valid email ID.");
+      return;
+    }
+    if (password.length < 6 || password.length > 128) {
+      setErrorMsg("Password must be between 6 and 128 characters.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setErrorMsg("Password and Confirm Password do not match.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const res = await registerApi({
+        full_name: cleanName,
+        email: cleanEmail,
+        password,
+        confirm_password: confirmPassword,
+      });
+      setFullName("");
+      setEmail(cleanEmail);
+      setPassword("");
+      setConfirmPassword("");
+      setMode("login");
+      setInfoMsg(
+        res?.message ||
+          "Account created successfully! Please sign in with your email ID and password."
+      );
+    } catch (err) {
+      setErrorMsg(
+        err?.response?.data?.error || "Registration failed. Please check your details."
+      );
     } finally {
       setBusy(false);
     }
@@ -123,6 +183,8 @@ export default function LoginPage({ needsSetup, onAuthSuccess }) {
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm">
               {mode === "setup" ? (
                 <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+              ) : mode === "register" ? (
+                <UserPlus className="h-5 w-5" aria-hidden="true" />
               ) : (
                 <Lock className="h-5 w-5" aria-hidden="true" />
               )}
@@ -131,19 +193,62 @@ export default function LoginPage({ needsSetup, onAuthSuccess }) {
               <h2 className="text-xl font-bold text-stone-900">
                 {mode === "setup"
                   ? "Initial Main Manager Setup"
+                  : mode === "register"
+                  ? "Create Account"
                   : mode === "forgot"
                   ? "Forgot Password"
                   : mode === "complete-reset"
                   ? "Enter Recovery Code"
-                  : "Canteen Staff & Manager Sign In"}
+                  : "Manager & User Sign In"}
               </h2>
               <p className="text-xs text-stone-600">
                 {mode === "setup"
                   ? "One-time setup to create the Main Manager account."
-                  : "Authorized personnel only. No public registration."}
+                  : mode === "register"
+                  ? "Sign up with your email ID and password to access the planner."
+                  : mode === "forgot"
+                  ? "Submit a password reset request for your account."
+                  : mode === "complete-reset"
+                  ? "Enter your recovery code and new password."
+                  : "Sign in with your email ID and password, or create a new account."}
               </p>
             </div>
           </div>
+
+          {mode === "login" || mode === "register" ? (
+            <div
+              role="tablist"
+              aria-label="Authentication mode"
+              className="mb-5 grid grid-cols-2 gap-1.5 rounded-xl border border-orange-200 bg-cream-100 p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "login"}
+                onClick={() => switchMode("login")}
+                className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                  mode === "login"
+                    ? "bg-brand-600 text-white shadow-sm"
+                    : "text-stone-700 hover:bg-white/80"
+                }`}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "register"}
+                onClick={() => switchMode("register")}
+                className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
+                  mode === "register"
+                    ? "bg-brand-600 text-white shadow-sm"
+                    : "text-stone-700 hover:bg-white/80"
+                }`}
+              >
+                Sign Up
+              </button>
+            </div>
+          ) : null}
 
           {errorMsg ? (
             <div role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-900">
@@ -256,27 +361,117 @@ export default function LoginPage({ needsSetup, onAuthSuccess }) {
               <div className="flex items-center justify-between pt-1 text-xs">
                 <button
                   type="button"
-                  onClick={() => {
-                    setErrorMsg("");
-                    setInfoMsg("");
-                    setMode("forgot");
-                  }}
+                  onClick={() => switchMode("forgot")}
                   className="font-semibold text-brand-700 hover:underline"
                 >
                   Forgot Password?
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setErrorMsg("");
-                    setInfoMsg("");
-                    setMode("complete-reset");
-                  }}
+                  onClick={() => switchMode("complete-reset")}
                   className="font-medium text-stone-600 hover:underline"
                 >
                   Have a recovery code?
                 </button>
               </div>
+              <p className="border-t border-orange-100 pt-3 text-center text-xs text-stone-600">
+                New user?{" "}
+                <button
+                  type="button"
+                  onClick={() => switchMode("register")}
+                  className="font-semibold text-brand-700 hover:underline"
+                >
+                  Create an account
+                </button>
+              </p>
+            </form>
+          ) : null}
+
+          {mode === "register" ? (
+            <form onSubmit={handleRegister} className="space-y-4">
+              <div>
+                <label htmlFor="reg-name" className="block text-xs font-semibold uppercase text-stone-600">
+                  Full Name
+                </label>
+                <input
+                  id="reg-name"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={100}
+                  autoComplete="name"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Enter your full name"
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="reg-email" className="block text-xs font-semibold uppercase text-stone-600">
+                  Email ID
+                </label>
+                <input
+                  id="reg-email"
+                  type="email"
+                  required
+                  maxLength={150}
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="reg-pw" className="block text-xs font-semibold uppercase text-stone-600">
+                  Password (min 6 chars)
+                </label>
+                <input
+                  id="reg-pw"
+                  type="password"
+                  required
+                  minLength={6}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor="reg-confirm-pw" className="block text-xs font-semibold uppercase text-stone-600">
+                  Confirm Password
+                </label>
+                <input
+                  id="reg-confirm-pw"
+                  type="password"
+                  required
+                  minLength={6}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={busy}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+              >
+                <UserPlus className="h-4 w-4" aria-hidden="true" />
+                {busy ? "Creating Account..." : "Create Account"}
+              </button>
+              <p className="border-t border-orange-100 pt-3 text-center text-xs text-stone-600">
+                Already have an account?{" "}
+                <button
+                  type="button"
+                  onClick={() => switchMode("login")}
+                  className="font-semibold text-brand-700 hover:underline"
+                >
+                  Sign In
+                </button>
+              </p>
             </form>
           ) : null}
 
@@ -304,7 +499,7 @@ export default function LoginPage({ needsSetup, onAuthSuccess }) {
               </button>
               <button
                 type="button"
-                onClick={() => setMode("login")}
+                onClick={() => switchMode("login")}
                 className="w-full rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700"
               >
                 Back to Sign In
@@ -365,7 +560,7 @@ export default function LoginPage({ needsSetup, onAuthSuccess }) {
               </button>
               <button
                 type="button"
-                onClick={() => setMode("login")}
+                onClick={() => switchMode("login")}
                 className="w-full rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700"
               >
                 Back to Sign In

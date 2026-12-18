@@ -76,6 +76,11 @@ export async function loginApi(payload) {
   return data;
 }
 
+export async function registerApi(payload) {
+  const { data } = await apiClient.post("/api/auth/register", payload);
+  return data;
+}
+
 export async function fetchCurrentUser() {
   const { data } = await apiClient.get("/api/auth/me");
   return data;

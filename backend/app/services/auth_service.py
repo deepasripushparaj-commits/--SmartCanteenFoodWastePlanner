@@ -1,9 +1,11 @@
 import hashlib
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from typing import Any, Dict, List, Optional, Tuple
 
+import pymysql
 from flask import g, jsonify, request
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -14,6 +16,7 @@ from ..db import db_cursor
 TOKEN_SALT = "smart-canteen-auth-token"
 TOKEN_MAX_AGE_SECONDS = 86400  # 24 hours
 VALID_ROLES = ("manager", "staff")
+EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def _get_serializer() -> URLSafeTimedSerializer:
@@ -124,7 +127,7 @@ def bootstrap_initial_manager(full_name: str, email: str, password: str) -> Tupl
         cursor.execute("SELECT COUNT(*) AS cnt FROM users WHERE role = 'manager'")
         if int((cursor.fetchone() or {}).get("cnt") or 0) > 0:
             return {
-                "error": "Main Manager account already exists. Public registration is disabled."
+                "error": "Main Manager account already exists. Please use Sign Up to create a standard user account."
             }, 403
 
         cursor.execute("SELECT id FROM users WHERE email = %s", (clean_email,))
@@ -150,6 +153,59 @@ def bootstrap_initial_manager(full_name: str, email: str, password: str) -> Tupl
     }
     token = create_access_token(user)
     return {"status": "created", "token": token, "user": user}, 201
+
+
+def register_public_user(
+    full_name: str,
+    email: str,
+    password: str,
+    confirm_password: str,
+) -> Tuple[Dict[str, Any], int]:
+    """Register a new public user account with standard operational access only."""
+    name = (full_name or "").strip()
+    clean_email = (email or "").strip().lower()
+    pw = password if isinstance(password, str) else ""
+    confirm_pw = confirm_password if isinstance(confirm_password, str) else ""
+
+    if len(name) < 2 or len(name) > 100:
+        return {"error": "Full name must be between 2 and 100 characters."}, 400
+    if not clean_email or len(clean_email) > 150 or not EMAIL_REGEX.match(clean_email):
+        return {"error": "Please enter a valid email ID."}, 400
+    if len(pw) < 6 or len(pw) > 128:
+        return {"error": "Password must be between 6 and 128 characters."}, 400
+    if pw != confirm_pw:
+        return {"error": "Password and Confirm Password do not match."}, 400
+
+    pw_hash = generate_password_hash(pw)
+    try:
+        with db_cursor(commit=True) as cursor:
+            cursor.execute("SELECT id FROM users WHERE email = %s LIMIT 1", (clean_email,))
+            if cursor.fetchone():
+                return {"error": f"An account with email '{clean_email}' is already registered."}, 409
+
+            cursor.execute(
+                """
+                INSERT INTO users (full_name, email, password_hash, role, is_active)
+                VALUES (%s, %s, %s, 'staff', TRUE)
+                """,
+                (name, clean_email, pw_hash),
+            )
+            new_id = cursor.lastrowid
+    except pymysql.err.IntegrityError:
+        return {"error": f"An account with email '{clean_email}' is already registered."}, 409
+
+    user = {
+        "id": int(new_id),
+        "full_name": name,
+        "email": clean_email,
+        "role": "staff",
+        "is_active": True,
+    }
+    return {
+        "status": "created",
+        "message": "Account created successfully! Please sign in with your email ID and password.",
+        "user": user,
+    }, 201
 
 
 def login_user(email: str, password: str) -> Tuple[Dict[str, Any], int]:

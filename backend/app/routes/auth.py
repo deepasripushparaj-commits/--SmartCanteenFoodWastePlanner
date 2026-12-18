@@ -11,6 +11,7 @@ from ..services.auth_service import (
     list_all_users,
     login_user,
     manager_required,
+    register_public_user,
     request_password_reset,
     update_user_account,
 )
@@ -40,6 +41,22 @@ def bootstrap_manager_endpoint():
         return jsonify(res), code
     except Exception as exc:
         return jsonify({"error": f"Setup failed: {type(exc).__name__}"}), 500
+
+
+@auth_bp.post("/auth/register")
+def register_endpoint():
+    """Public user registration: create a standard account (never Manager)."""
+    payload = request.get_json(silent=True) or {}
+    try:
+        res, code = register_public_user(
+            full_name=payload.get("full_name", ""),
+            email=payload.get("email", ""),
+            password=payload.get("password", ""),
+            confirm_password=payload.get("confirm_password", ""),
+        )
+        return jsonify(res), code
+    except Exception as exc:
+        return jsonify({"error": f"Registration failed: {type(exc).__name__}"}), 500
 
 
 @auth_bp.post("/auth/login")
